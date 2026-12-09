@@ -66,6 +66,18 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 ```bash
    python src/rag_chain.py "What does LoRA stand for?" -k 5
 ```
+
+   Or open the **Zayi Research Desk** in your browser (`app.py`, then go to http://127.0.0.1:7860):
+```bash
+   python app.py            # answers from Gemini; each answer is saved, so asking again is instant and free
+   python app.py --fake     # test mode: real search and reranking, placeholder answers, no Gemini quota
+   python app.py --warm     # answer the example questions once and save them before a demo (uses quota)
+```
+   - **Answer**, **Memo** (a "Draft Triage Memo" you can send back with notes and then approve and download) or **Passages only** (search and rerank, no Gemini request).
+   - Hover a citation to see the best-matching sentence in that passage, highlighted in the passage itself; click to jump to it, or open the PDF at that page.
+   - The live pipeline trace shows each step and its time, and each passage shows how far the reranker moved it.
+   - Every answer runs the citation check from `eval/answer_checks.py`: sentences that cite nothing, don't match their passage, or contain numbers found in no passage are underlined in red.
+   - Pick papers to search only those. If Gemini is overloaded or out of quota, the passages still appear with a clear message.
  
 7. **Run the tests and evaluations**
 ```bash
@@ -196,7 +208,7 @@ question
 
 **With more time**
 - Agentic self-correction with LangGraph: an evaluator step that rewrites the query and retrieves again when the context looks irrelevant.
-- A lightweight Gradio interface for the human-in-the-loop memo approval step.
+- ~~A lightweight interface for the human-in-the-loop memo approval step~~ Done: `app.py` (see Setup step 6).
 - A larger paper corpus and ground-truth Q&A set.
 
 ---
@@ -209,6 +221,8 @@ notebooks/   Data exploration, chunking, and embedding/storage notebooks
 src/         Pipeline: cleaning, chunking, vector store, retrieval, generation, config, Gemini client
 eval/        Retrieval and full-pipeline evaluation scripts and Q&A sets
 tests/       Pytest suite for the pipeline and components (Gemini is mocked)
+app.py       Zayi Research Desk web app (FastAPI backend that streams each pipeline step)
+ui/          The web app page: index.html, styles.css, app.js (no build step)
 ```
  
 ---

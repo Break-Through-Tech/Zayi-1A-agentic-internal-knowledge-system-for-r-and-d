@@ -9,3 +9,5 @@ sentence-transformers
 chromadb
 langchain-google-genai
 python-dotenv
+fastapi
+uvicorn
