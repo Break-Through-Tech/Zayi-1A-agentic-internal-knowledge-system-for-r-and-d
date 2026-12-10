@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zayi Research Desk</title>
-  <meta name="description" content="Ask ten machine learning papers a question and see the passage and page behind every claim.">
+  <meta name="description" content="Ask ten machine learning papers a question and see the sentence and page behind every claim.">
   <link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap">
+  <link rel="stylesheet" href="/ui/vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="/ui/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/ui/styles.css">
   <script>
     try { var t = localStorage.getItem('zayi.theme'); if (t) document.documentElement.dataset.theme = JSON.parse(t); } catch (e) {}
   </script>
+  <script src="/ui/vendor/katex/katex.min.js" defer></script>
+  <script type="module" src="/ui/js/main.js"></script>
 </head>
 <body>
   <a class="skip" href="#question">Skip to the question box</a>
@@ -26,17 +27,22 @@
       </svg>
       <span class="brand-name">Zayi Research Desk</span>
     </a>
+    <nav class="views" aria-label="Views">
+      <a href="#ask" class="view-link" data-view="ask" aria-current="page">Ask</a>
+      <a href="#results" class="view-link" data-view="results">Test results</a>
+    </nav>
     <div class="topbar-actions">
       <span id="status" class="status" data-state="loading" role="status">Starting…</span>
       <div class="menu-wrap">
         <button type="button" id="historyBtn" class="tool" aria-haspopup="true" aria-expanded="false" aria-controls="historyMenu">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5a5.5 5.5 0 1 1-5.2 3.7M4.5 4v3.6h3.6M10 7v3.4l2.4 1.6"/></svg>
-          <span>Recent</span>
+          <span class="tool-label">Recent</span>
         </button>
         <div id="historyMenu" class="menu" hidden></div>
       </div>
       <button type="button" id="themeBtn" class="tool icon-only" aria-label="Switch to dark theme" aria-pressed="false">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.2A6 6 0 0 1 7.8 4.5a6 6 0 1 0 7.7 7.7Z"/></svg>
+        <svg class="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.2A6 6 0 0 1 7.8 4.5a6 6 0 1 0 7.7 7.7Z"/></svg>
+        <svg class="sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M4.7 15.3l1.1-1.1M14.2 5.8l1.1-1.1"/></svg>
       </button>
     </div>
   </header>
@@ -44,92 +50,164 @@
   <main id="main">
     <div id="banner" class="banner" role="alert" hidden></div>
 
-    <section id="intro" class="intro">
-      <h1><span>Ask a question.</span> <span>See exactly where the answer comes from.</span></h1>
-      <p class="lede" id="lede">Answers and triage memos built only from ten machine learning papers, with every claim linked to the passage and page it came from.</p>
-    </section>
-
-    <form id="askForm" class="composer" novalidate>
-      <label class="visually-hidden" for="question">Your question</label>
-      <textarea id="question" name="question" rows="2" autocomplete="off" spellcheck="true"
-        placeholder="How does LoRA cut the number of trainable parameters?"></textarea>
-      <div class="composer-bar">
-        <div class="modes" role="radiogroup" aria-label="What to make">
-          <button type="button" class="mode" role="radio" data-mode="answer" aria-checked="true">Answer</button>
-          <button type="button" class="mode" role="radio" data-mode="memo" aria-checked="false">Memo</button>
-          <button type="button" class="mode" role="radio" data-mode="search" aria-checked="false">Passages only</button>
+    <!-- ============================================================ Ask -->
+    <section id="askView" class="view" data-view="ask">
+      <div id="hero" class="hero">
+        <div class="hero-copy">
+          <h1 class="hero-title"><span>Ask ten papers a question.</span> <span>See the sentence behind every claim.</span></h1>
+          <p class="lede" id="lede">Answers and triage memos built only from ten machine learning papers. Hover a citation to see the sentence it rests on, or click it to open that page of the paper.</p>
         </div>
-        <div class="options">
-          <button type="button" id="scopeBtn" class="opt" aria-expanded="true" aria-controls="library">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h3.5v11H4zM8.5 4.5H12v11H8.5zM13 5.2l3.2-.9 2.6 10.6-3.2.8z"/></svg>
-            <span id="scopeLabel">All 10 papers</span>
-          </button>
-          <label class="opt">
-            <span>Use</span>
-            <select id="kSelect" aria-label="How many passages to use">
-              <option value="3">3</option>
-              <option value="5" selected>5</option>
-              <option value="8">8</option>
-            </select>
-            <span>passages</span>
-          </label>
-          <label class="opt toggle" title="Reorders the search results with a second model. More accurate, about 5 seconds slower.">
-            <input type="checkbox" id="rerank" checked>
-            <span class="track" aria-hidden="true"></span>
-            <span>Rerank</span>
-          </label>
-        </div>
-        <button type="submit" id="askBtn" class="ask">Ask</button>
+        <figure class="shelf" aria-labelledby="shelfTitle">
+          <figcaption class="shelf-head">
+            <span id="shelfTitle" class="shelf-title">The library</span>
+            <span id="shelfNote" class="shelf-note">Thicker spine, longer paper. Pick spines to search only those papers.</span>
+          </figcaption>
+          <div class="shelf-books" id="shelfBooks" role="group" aria-label="Papers to search"></div>
+          <div class="shelf-plank" aria-hidden="true"></div>
+          <ul class="shelf-legend" id="shelfLegend" aria-label="Paper families"></ul>
+        </figure>
       </div>
-      <p id="modeHint" class="mode-hint">A short answer with a citation after every claim.</p>
-    </form>
 
-    <section id="library" class="library" aria-labelledby="libraryTitle">
-      <div class="library-head">
-        <h2 id="libraryTitle">Papers</h2>
-        <p id="libraryNote">Searching all ten. Pick papers to narrow the search.</p>
-        <button type="button" id="clearScope" class="link" hidden>Search all papers</button>
-      </div>
-      <ul id="paperIndex" class="paper-index"></ul>
-    </section>
-
-    <section id="examples" class="examples" aria-labelledby="examplesTitle">
-      <h2 id="examplesTitle">Try a question</h2>
-      <ul id="exampleList" class="example-list"></ul>
-    </section>
-
-    <section id="results" class="results" hidden>
-      <h2 class="visually-hidden">Results</h2>
-      <ol id="trace" class="trace" aria-label="Pipeline progress"></ol>
-      <div id="resultsGrid" class="results-grid">
-        <article id="sheet" class="sheet" aria-labelledby="sheetQuestion">
-          <div id="stamp" class="stamp" hidden></div>
-          <header class="sheet-head">
-            <p id="sheetKind" class="sheet-kind">Answer</p>
-            <h2 id="sheetQuestion" class="sheet-question"></h2>
-            <p id="sheetMeta" class="sheet-meta"></p>
-          </header>
-          <div id="prose" class="prose"></div>
-          <div id="sheetActions" class="sheet-actions"></div>
-          <section id="check" class="check" aria-labelledby="checkTitle" hidden></section>
-          <section id="review" class="review" aria-labelledby="reviewTitle" hidden></section>
-        </article>
-        <aside id="margin" class="margin" aria-labelledby="marginTitle">
-          <div class="margin-head">
-            <h2 id="marginTitle">Passages</h2>
-            <p id="marginNote"></p>
+      <form id="askForm" class="composer" novalidate>
+        <label class="visually-hidden" for="question">Your question</label>
+        <textarea id="question" name="question" rows="2" autocomplete="off" spellcheck="true"
+          placeholder="How does LoRA cut the number of trainable parameters?"></textarea>
+        <div class="composer-bar">
+          <div class="modes" role="radiogroup" aria-label="What to make">
+            <button type="button" class="mode" role="radio" data-mode="answer" aria-checked="true">Answer</button>
+            <button type="button" class="mode" role="radio" data-mode="memo" aria-checked="false">Memo</button>
+            <button type="button" class="mode" role="radio" data-mode="search" aria-checked="false">Passages only</button>
           </div>
-          <ol id="passages" class="passages"></ol>
-        </aside>
-      </div>
+          <div class="options">
+            <div class="menu-wrap">
+              <button type="button" id="scopeBtn" class="opt" aria-expanded="false" aria-controls="library">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h3.5v11H4zM8.5 4.5H12v11H8.5zM13 5.2l3.2-.9 2.6 10.6-3.2.8z"/></svg>
+                <span id="scopeLabel">All 10 papers</span>
+              </button>
+              <div id="library" class="menu library" hidden>
+                <div class="library-head">
+                  <p id="libraryNote">Searching all ten papers.</p>
+                  <button type="button" id="clearScope" class="link" hidden>Search all papers</button>
+                </div>
+                <ul id="paperIndex" class="paper-index"></ul>
+              </div>
+            </div>
+            <label class="opt">
+              <span>Use</span>
+              <select id="kSelect" aria-label="How many passages to use">
+                <option value="3">3</option>
+                <option value="5" selected>5</option>
+                <option value="8">8</option>
+              </select>
+              <span>passages</span>
+            </label>
+            <label class="opt toggle" title="Reorders the search results with a second model. More accurate, a few seconds slower.">
+              <input type="checkbox" id="rerank" checked>
+              <span class="track" aria-hidden="true"></span>
+              <span>Rerank</span>
+            </label>
+          </div>
+          <button type="submit" id="askBtn" class="ask">Ask</button>
+        </div>
+        <div class="composer-foot">
+          <p id="modeHint" class="mode-hint">A short answer with a citation after every claim.</p>
+          <p id="usage" class="usage" hidden></p>
+        </div>
+      </form>
+
+      <section id="examples" class="examples" aria-labelledby="examplesTitle">
+        <h2 id="examplesTitle">Try a question</h2>
+        <ul id="exampleList" class="example-list"></ul>
+      </section>
+
+      <section id="howto" class="howto" aria-label="What the desk does">
+        <div class="howto-item">
+          <h3>Every claim is checked</h3>
+          <p>Each sentence is compared with the passage it cites. Sentences that don't match get a red underline and a note saying why.</p>
+        </div>
+        <div class="howto-item">
+          <h3>Off-topic questions cost nothing</h3>
+          <p>If no passage matches the question, the desk says the papers don't cover it before asking Gemini, so no request is spent.</p>
+        </div>
+        <div class="howto-item">
+          <h3>Memos need a person's approval</h3>
+          <p>Edit a draft, send it back with notes, see what changed, then approve it. The download records who approved it and when.</p>
+        </div>
+      </section>
+
+      <section id="results" class="results" hidden>
+        <h2 class="visually-hidden">Results</h2>
+        <ol id="trace" class="trace" aria-label="Pipeline progress"></ol>
+        <div id="resultsGrid" class="results-grid">
+          <article id="sheet" class="sheet" aria-labelledby="sheetQuestion">
+            <div id="stamp" class="stamp" hidden></div>
+            <header class="sheet-head">
+              <p id="sheetKind" class="sheet-kind">Answer</p>
+              <h2 id="sheetQuestion" class="sheet-question"></h2>
+              <p id="sheetMeta" class="sheet-meta"></p>
+            </header>
+            <div id="prose" class="prose" data-doc="main"></div>
+            <div id="sheetActions" class="sheet-actions"></div>
+            <section id="check" class="check" aria-labelledby="checkTitle" hidden></section>
+            <section id="review" class="review" aria-labelledby="reviewTitle" hidden></section>
+            <section id="related" class="related" aria-labelledby="relatedTitle" hidden></section>
+            <section id="printSources" class="print-sources" aria-hidden="true"></section>
+          </article>
+          <aside id="margin" class="margin" aria-labelledby="marginTitle">
+            <div class="margin-head">
+              <h2 id="marginTitle">Passages</h2>
+              <p id="marginNote"></p>
+            </div>
+            <ol id="passages" class="passages" data-doc="main"></ol>
+            <div id="uncited" class="uncited" hidden></div>
+          </aside>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============================================================ Test results -->
+    <section id="resultsView" class="view eval" data-view="results" hidden>
+      <header class="eval-head">
+        <h1 class="eval-title">Test results</h1>
+        <p class="lede" id="evalLede">How each version of the pipeline did on the test questions, one question at a time.</p>
+      </header>
+      <div id="evalBody" class="eval-body"></div>
     </section>
   </main>
 
   <footer id="foot" class="foot"></footer>
 
+  <!-- the paper, opened at the cited page -->
+  <div id="drawerScrim" class="drawer-scrim" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <header class="drawer-head">
+      <div class="drawer-id">
+        <span id="drawerNum" class="p-num" hidden></span>
+        <div>
+          <h2 id="drawerTitle" class="drawer-title"></h2>
+          <p id="drawerSub" class="drawer-sub"></p>
+        </div>
+      </div>
+      <div class="drawer-tools">
+        <button type="button" class="tool icon-only" id="drawerPrev" aria-label="Previous page">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+        </button>
+        <span id="drawerPage" class="drawer-page" aria-live="polite"></span>
+        <button type="button" class="tool icon-only" id="drawerNext" aria-label="Next page">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+        </button>
+        <a id="drawerArxiv" class="tool" href="#" target="_blank" rel="noopener">arXiv</a>
+        <button type="button" class="tool icon-only" id="drawerClose" aria-label="Close the paper">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="drawerBody" class="drawer-body" tabindex="-1"></div>
+    <footer id="drawerFoot" class="drawer-foot"></footer>
+  </aside>
+
+  <svg id="thread" class="thread" aria-hidden="true"></svg>
   <div id="popover" class="popover" role="dialog" aria-modal="false" hidden></div>
   <p id="live" class="visually-hidden" aria-live="polite"></p>
-
-  <script src="/ui/app.js" defer></script>
 </body>
 </html>

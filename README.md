@@ -69,15 +69,20 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 
    Or open the **Zayi Research Desk** in your browser (`app.py`, then go to http://127.0.0.1:7860):
 ```bash
-   python app.py            # answers from Gemini; each answer is saved, so asking again is instant and free
-   python app.py --fake     # test mode: real search and reranking, placeholder answers, no Gemini quota
-   python app.py --warm     # answer the example questions once and save them before a demo (uses quota)
+   python app.py               # answers from Gemini; each answer is saved, so asking again is instant and free
+   python app.py --fake        # test mode: real search and reranking, placeholder answers, no Gemini quota
+   python app.py --get-papers  # download the ten PDFs from arXiv now, so opening a page never waits (no quota)
+   python app.py --warm        # answer the example questions once and save them before a demo (uses quota)
 ```
-   - **Answer**, **Memo** (a "Draft Triage Memo" you can send back with notes and then approve and download) or **Passages only** (search and rerank, no Gemini request).
-   - Hover a citation to see the best-matching sentence in that passage, highlighted in the passage itself; click to jump to it, or open the PDF at that page.
-   - The live pipeline trace shows each step and its time, and each passage shows how far the reranker moved it.
-   - Every answer runs the citation check from `eval/answer_checks.py`: sentences that cite nothing, don't match their passage, or contain numbers found in no passage are underlined in red.
-   - Pick papers to search only those. If Gemini is overloaded or out of quota, the passages still appear with a clear message.
+   - **Answer**, **Memo** (a five-part triage memo: bottom line, how it works, evidence, limitations, next step) or **Passages only** (search and rerank, no Gemini request). Answers stream in as Gemini writes them, with math rendered.
+   - **Every citation leads to its source.** Hover a citation and a line connects it to the sentence it rests on, highlighted in the passage beside the answer. Click it and the paper opens inside the app at that page, with the sentence highlighted on the real PDF.
+   - **Every sentence is checked** with `eval/answer_checks.py`: sentences that cite nothing, don't match their passage, or contain numbers found in no passage get a red underline and a note. **Fix the flagged sentences** sends them back to Gemini with the reasons (one request), and **Show changes** marks what the fix changed.
+   - **Off-topic questions cost nothing.** If even the best reranked passage barely matches the question, the app says the papers don't cover it instead of asking Gemini. You can still ask anyway. (The cut-off is `ZAYI_MIN_MATCH`, default 0.02.)
+   - **Memos need a person.** Edit the memo yourself (it is checked again), send it back with notes, see what changed between drafts, then approve it. The approved Markdown file records who approved it, when, the checks and the notes; it can also be printed or saved as a PDF.
+   - The pipeline trace shows each step and its time, each passage shows how far the reranker moved it and how well it matches, and the bookshelf on the first page lets you search only some papers.
+   - **Test results** shows every run saved in `eval/results/` side by side: a before-and-after chart of the main measures, then each question, with both answers, their citations and their checks.
+   - If Gemini is overloaded or out of quota, the passages still appear with a clear message. The page counts the requests it made today against the free tier's 20. If streaming ever fails with your library version, start the app with `ZAYI_STREAM=0`.
+   - The page needs no build step and no internet apart from Gemini and the first download of each PDF: KaTeX, PDF.js and the fonts are in `ui/vendor/`.
  
 7. **Run the tests and evaluations**
 ```bash
@@ -222,7 +227,7 @@ src/         Pipeline: cleaning, chunking, vector store, retrieval, generation, 
 eval/        Retrieval and full-pipeline evaluation scripts and Q&A sets
 tests/       Pytest suite for the pipeline and components (Gemini is mocked)
 app.py       Zayi Research Desk web app (FastAPI backend that streams each pipeline step)
-ui/          The web app page: index.html, styles.css, app.js (no build step)
+ui/          The web app page: index.html, styles.css, js/ (no build step), vendor/ (KaTeX, PDF.js, fonts)
 ```
  
 ---
