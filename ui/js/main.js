@@ -1,8 +1,8 @@
-/* Zayi Research Desk: the page.
+/* Zayi 1A Research Desk: the page.
    Talks to app.py: GET /api/info, GET /api/status, POST /api/ask (a stream of events),
    POST /api/check, GET /api/pdf/<id>, GET /api/eval. */
 import {
-  $, $$, ICON, announce, clothVar, contentWords, copyToClipboard, CITE_RE, download, esc, famVar, fmt,
+  $, $$, ICON, announce, badgeVar, contentWords, copyToClipboard, CITE_RE, download, esc, famVar, fmt,
   norm, ordinal, pageLabel, pct, plural, reducedMotion, secs, slug, splitSentences, store, when, wide,
 } from './util.js';
 import { renderMarkdown } from './markdown.js';
@@ -10,6 +10,8 @@ import { diffHtml } from './diff.js';
 import { closeDrawer, drawerOpen, initDrawer, openPaper, preload } from './pdfview.js';
 import { hideThread, redrawThread, showThread } from './thread.js';
 import { renderEval } from './evalview.js';
+import { initSky, updateSky } from './sky.js';
+import { hotFamily, renderMap } from './map.js';
 
 const MODE = {
   answer: { hint: 'A short answer with a citation after every claim.', button: 'Ask', kind: 'Answer', examples: 'Try a question' },
@@ -22,7 +24,7 @@ const els = {
   form: $('#askForm'), q: $('#question'), ask: $('#askBtn'), hint: $('#modeHint'), usage: $('#usage'),
   modes: $$('.mode'), scopeBtn: $('#scopeBtn'), scopeLabel: $('#scopeLabel'), k: $('#kSelect'), rerank: $('#rerank'),
   library: $('#library'), libraryNote: $('#libraryNote'), paperIndex: $('#paperIndex'), clearScope: $('#clearScope'),
-  hero: $('#hero'), lede: $('#lede'), shelf: $('#shelfBooks'), shelfNote: $('#shelfNote'), shelfLegend: $('#shelfLegend'),
+  hero: $('#hero'), lede: $('#lede'), mapStars: $('#mapStars'), mapLines: $('#mapLines'), mapDial: $('#epDial'), mapNote: $('#mapNote'),
   examples: $('#examples'), examplesTitle: $('#examplesTitle'), exampleList: $('#exampleList'), howto: $('#howto'),
   results: $('#results'), trace: $('#trace'), grid: $('#resultsGrid'), banner: $('#banner'),
   sheet: $('#sheet'), kind: $('#sheetKind'), question: $('#sheetQuestion'), meta: $('#sheetMeta'),
@@ -30,7 +32,7 @@ const els = {
   related: $('#related'), printSources: $('#printSources'),
   margin: $('#margin'), marginNote: $('#marginNote'), passages: $('#passages'), uncited: $('#uncited'),
   popover: $('#popover'), status: $('#status'),
-  historyBtn: $('#historyBtn'), historyMenu: $('#historyMenu'), themeBtn: $('#themeBtn'), foot: $('#foot'),
+  historyBtn: $('#historyBtn'), historyMenu: $('#historyMenu'), themeBtn: $('#themeBtn'), footTech: $('#footTech'),
   evalBody: $('#evalBody'),
 };
 
@@ -57,6 +59,7 @@ function registerDoc(doc) {
 // ------------------------------------------------------------ start up
 async function init() {
   applyTheme(store.get('zayi.theme', null));
+  initSky();
   initDrawer();
   bindEvents();
   setMode('answer');
@@ -73,7 +76,7 @@ async function init() {
   els.lede.textContent = touch
     ? `Answers and triage memos built only from ${n} machine learning papers. Tap a citation to see the sentence it rests on and open that page of the paper.`
     : `Answers and triage memos built only from ${n} machine learning papers. Hover a citation to see the sentence it rests on, or click it to open that page of the paper.`;
-  renderShelf();
+  renderMap(state.info.papers, { stars: els.mapStars, lines: els.mapLines, dialEl: els.mapDial });
   renderLibrary();
   renderExamples();
   renderFooter();
@@ -103,9 +106,14 @@ function bindEvents() {
   els.paperIndex.addEventListener('click', (e) => {
     const b = e.target.closest('.paper'); if (b) togglePaper(b.dataset.id);
   });
-  els.shelf.addEventListener('click', (e) => {
-    const b = e.target.closest('.spine'); if (b) togglePaper(b.dataset.id);
+  els.mapStars.addEventListener('click', (e) => {
+    const b = e.target.closest('.mstar'); if (b) togglePaper(b.dataset.id);
   });
+  const lightUp = (e) => { const b = e.target.closest('.mstar'); hotFamily(els.hero, b ? b.dataset.fam : null); };
+  els.mapStars.addEventListener('mouseover', lightUp);
+  els.mapStars.addEventListener('focusin', lightUp);
+  els.mapStars.addEventListener('mouseleave', () => hotFamily(els.hero, null));
+  els.mapStars.addEventListener('focusout', () => hotFamily(els.hero, null));
   els.exampleList.addEventListener('click', (e) => {
     const b = e.target.closest('.example'); if (!b) return;
     els.q.value = b.dataset.q; autosize(); ask();
@@ -191,7 +199,6 @@ function bindEvents() {
   window.addEventListener('scroll', () => { redrawThread(); if (!els.popover.hidden && !els.popover.classList.contains('sheet-mode')) hidePopover(); }, { passive: true });
   window.addEventListener('resize', () => { hidePopover(); hideThread(); });
   window.addEventListener('hashchange', route);
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(store.get('zayi.theme', null)));
 }
 
 // Was the last press a finger? Then the mouse events that follow it are emulated, and a tap
@@ -234,15 +241,16 @@ function askInDesk(question) {
 
 // ------------------------------------------------------------ theme, status, footer
 function isDark() {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return document.documentElement.dataset.theme === 'dark';
 }
+/** The night sky (dark) is the default; the light theme is kept for printing and bright rooms. */
 function applyTheme(theme) {
-  if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
   const dark = isDark();
   document.documentElement.classList.toggle('is-dark', dark);
-  els.themeBtn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  els.themeBtn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to the night sky theme');
   els.themeBtn.setAttribute('aria-pressed', String(dark));
+  updateSky();
 }
 
 function setStatus(kind, text, title = '') {
@@ -286,12 +294,13 @@ async function refreshUsage() {
 
 function renderFooter() {
   const i = state.info;
-  els.foot.innerHTML = `<p>Search and reranking run on this computer with ${esc(i.embedder)} and ${esc(i.reranker)}, so they use no quota.
-    Answers and memos are written by ${esc(i.model)}. ${i.papers.length} papers, ${fmt(i.pages)} pages, ${fmt(i.passages)} passages.
-    Built by Zayi 1A for Break Through Tech AI Studio.</p>`;
+  const writer = i.fake
+    ? 'In test mode, answers and memos are placeholders quoted from the passages, with no Gemini requests.'
+    : `Answers and memos are written by ${i.model}.`;
+  els.footTech.textContent = `Search and reranking run on this computer with ${i.embedder} and ${i.reranker}, so they use no Gemini quota. ${writer} ${i.papers.length} papers, ${fmt(i.pages)} pages, ${fmt(i.passages)} passages.`;
 }
 
-// ------------------------------------------------------------ modes, scope, shelf, library, examples, history
+// ------------------------------------------------------------ modes, scope, star map, library, examples, history
 function setMode(mode) {
   state.mode = mode;
   els.modes.forEach((b) => {
@@ -302,24 +311,6 @@ function setMode(mode) {
   if (!state.controller) els.ask.textContent = MODE[mode].button;
   els.q.placeholder = mode === 'memo' ? 'Is FlashAttention worth adopting for long-context training?' : 'How does LoRA cut the number of trainable parameters?';
   if (state.info) renderExamples();
-}
-
-function renderShelf() {
-  const papers = state.info.papers;
-  const most = Math.max(...papers.map((p) => p.pages || 10));
-  els.shelf.innerHTML = papers.map((p, i) => {
-    const w = Math.round(24 + 38 * ((p.pages || 10) / most));
-    const h = 168 + ((i * 7) % 3) * 6 - (p.family === 'Efficiency' ? 6 : 0);
-    return `<button type="button" class="spine${p.short.length > 11 ? ' long' : ''}" data-id="${esc(p.id)}" aria-pressed="false"
-        style="--fam:${famVar(p.family)}; --cloth:${clothVar(p.family)}; --w:${w}px; --h:${h}px; --i:${i}" title="${esc(p.title)}, ${p.year}, ${p.pages} pages">
-        <span class="spine-band" aria-hidden="true"></span>
-        <span class="spine-name">${esc(p.short)}</span>
-        <span class="spine-year" aria-hidden="true">${String(p.year).slice(2)}</span>
-        <span class="visually-hidden">: ${esc(p.title)}, ${p.year}, ${p.pages} pages</span>
-      </button>`;
-  }).join('');
-  const families = [...new Set(papers.map((p) => p.family))];
-  els.shelfLegend.innerHTML = families.map((f) => `<li><span class="swatch" style="--fam:${famVar(f)}" aria-hidden="true"></span>${esc(f)}</li>`).join('');
 }
 
 function renderLibrary() {
@@ -354,13 +345,13 @@ function updateScope() {
   const n = chosen.length;
   els.scopeLabel.textContent = n === 0 ? `All ${total} papers` : n === 1 ? chosen[0].short : `${n} papers`;
   els.libraryNote.textContent = n === 0 ? `Searching all ${total} papers.` : `Searching ${listNames(chosen.map((p) => p.short))}.`;
-  els.shelfNote.textContent = n === 0
-    ? 'Thicker spine, longer paper. Pick spines to search only those papers.'
-    : `Searching ${listNames(chosen.map((p) => p.short))}. Click a spine again to put it back.`;
+  els.mapNote.textContent = n === 0
+    ? 'Ten papers as stars, grouped by topic. Bigger star, longer paper. Pick stars to search only those papers.'
+    : `Searching ${listNames(chosen.map((p) => p.short))}. Click a star again to put it back.`;
   els.clearScope.hidden = n === 0;
-  els.shelf.classList.toggle('scoped', n > 0);
+  els.mapStars.classList.toggle('scoped', n > 0);
   $$('.paper', els.paperIndex).forEach((b) => b.setAttribute('aria-pressed', String(state.selected.has(b.dataset.id))));
-  $$('.spine', els.shelf).forEach((b) => b.setAttribute('aria-pressed', String(state.selected.has(b.dataset.id))));
+  $$('.mstar', els.mapStars).forEach((b) => b.setAttribute('aria-pressed', String(state.selected.has(b.dataset.id))));
 }
 
 function toggleLibrary(force) {
@@ -677,7 +668,7 @@ function passageHtml(doc, s, { terms = [], reranked = false } = {}) {
   const sents = doc.sentences[s.n - 1] || [];
   const text = sents.map((t, i) => `<span class="sent" data-i="${i}">${highlightTerms(esc(t), terms)}</span>`).join(' ');
   return `
-    <li class="passage" id="p-${esc(doc.id)}-${s.n}" data-n="${s.n}" data-doc="${esc(doc.id)}" tabindex="-1" style="--fam:${famVar(s.family)}">
+    <li class="passage" id="p-${esc(doc.id)}-${s.n}" data-n="${s.n}" data-doc="${esc(doc.id)}" tabindex="-1" style="--fam:${famVar(s.family)}; --famb:${badgeVar(s.family)}">
       <div class="p-head">
         <span class="p-num" aria-hidden="true">${s.n}</span>
         <span class="p-paper"><span class="visually-hidden">Passage ${s.n}, </span>${esc(s.short)}</span>
@@ -907,7 +898,8 @@ function renderRelated() {
 
 function renderPrintSources() {
   const r = state.run;
-  els.printSources.innerHTML = `<h3>Sources</h3><ol>${r.sources.map((s) => `<li>${esc(s.title)} (arXiv ${esc(s.paper_id)}), ${esc(pageLabel(s))}. ${esc(s.pdf)}</li>`).join('')}</ol>`;
+  els.printSources.innerHTML = `<h3>Sources</h3><ol>${r.sources.map((s) => `<li>${esc(s.title)} (arXiv ${esc(s.paper_id)}), ${esc(pageLabel(s))}. ${esc(s.pdf)}</li>`).join('')}</ol>
+    <p class="print-brand">Made with the Zayi 1A Research Desk, Break Through Tech AI Studio.</p>`;
 }
 
 // ------------------------------------------------------------ citation check
@@ -1121,7 +1113,7 @@ function openPopoverFor(chip) {
   $$('.cite.active').forEach((c) => c.classList.remove('active'));
   chip.classList.add('active');
   els.popover.innerHTML = `
-    <div class="pop-head"><span class="p-num" style="--fam:${famVar(s.family)}">${n}</span><strong>${esc(s.short)}</strong><span class="pop-where">${s.year ? `${s.year}, ` : ''}${esc(pageLabel(s))}</span></div>
+    <div class="pop-head"><span class="p-num" style="--famb:${badgeVar(s.family)}">${n}</span><strong>${esc(s.short)}</strong><span class="pop-where">${s.year ? `${s.year}, ` : ''}${esc(pageLabel(s))}</span></div>
     <p class="pop-label">The sentence in the passage that best matches the claim</p>
     <blockquote class="pop-quote"><mark>${esc(quote.length > 420 ? `${quote.slice(0, 420)}…` : quote)}</mark></blockquote>
     <div class="pop-actions">
@@ -1271,7 +1263,7 @@ function downloadMemo() {
   const notes = r.memo.notes.length ? `\n\n## Reviewer notes\n\n${r.memo.notes.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : '';
   const text = `# Triage memo: ${r.question}
 
-Approved by ${a.by || 'the reviewer'} on ${date}. Drafted with Zayi Research Desk (${r.answer.model || state.info.model}) from ${plural(r.sources.length, 'passage')}, ${plural(r.memo.drafts.length, 'version')}.
+Approved by ${a.by || 'the reviewer'} on ${date}. Drafted with the Zayi 1A Research Desk (${r.answer.model || state.info.model}) from ${plural(r.sources.length, 'passage')}, ${plural(r.memo.drafts.length, 'version')}.
 
 ${r.answer.text.trim()}
 

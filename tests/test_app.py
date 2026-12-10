@@ -684,7 +684,13 @@ def _client(tmp_path, pipeline=None, fetch=None):
 def test_http_endpoints_serve_the_page_info_and_event_stream(tmp_path):
     client = _client(tmp_path)
     page = client.get("/")
-    assert page.status_code == 200 and "Zayi Research Desk" in page.text
+    assert page.status_code == 200 and "<title>Zayi 1A Research Desk</title>" in page.text
+    # the credits: Ivan for the interface, then the whole team and the image credit
+    for name in ("Ivan Ng", "github.com/cybercommits", "Nivedha Aravindmali", "Tanish Gupta", "Godwin Idowu",
+                 "Jose Ambrosio", "NASA, ESA, CSA, STScI"):
+        assert name in page.text
+    assert client.get("/ui/img/pillars-webb.webp").status_code == 200
+    assert client.get("/ui/js/sky.js").status_code == 200 and client.get("/ui/js/map.js").status_code == 200
     assert client.get("/ui/js/main.js").status_code == 200
     module = client.get("/ui/vendor/pdfjs/pdf.min.mjs")
     assert module.status_code == 200 and "javascript" in module.headers["content-type"]

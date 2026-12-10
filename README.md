@@ -67,7 +67,7 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
    python src/rag_chain.py "What does LoRA stand for?" -k 5
 ```
 
-   Or open the **Zayi Research Desk** in your browser (`app.py`, then go to http://127.0.0.1:7860):
+   Or open the **Zayi 1A Research Desk** in your browser (`app.py`, then go to http://127.0.0.1:7860):
 ```bash
    python app.py               # answers from Gemini; each answer is saved, so asking again is instant and free
    python app.py --fake        # test mode: real search and reranking, placeholder answers, no Gemini quota
@@ -83,6 +83,8 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
    - **Test results** shows every run saved in `eval/results/` side by side: a before-and-after chart of the main measures, then each question, with both answers, their citations and their checks.
    - If Gemini is overloaded or out of quota, the passages still appear with a clear message. The page counts the requests it made today against the free tier's 20. If streaming ever fails with your library version, start the app with `ZAYI_STREAM=0`.
    - The page needs no build step and no internet apart from Gemini and the first download of each PDF: KaTeX, PDF.js and the fonts are in `ui/vendor/`.
+   - The dark theme (the default) is a night sky drawn in code, with the library shown as stars in a telescope view over the Webb telescope's Pillars of Creation (image: NASA, ESA, CSA, STScI; see `ui/img/README.md`). The moon button switches to the light theme.
+   - Interface designed by Ivan Ng ([github.com/cybercommits](https://github.com/cybercommits)), on the research pipeline built by the whole Zayi 1A team.
  
 7. **Run the tests and evaluations**
 ```bash
@@ -226,8 +228,8 @@ notebooks/   Data exploration, chunking, and embedding/storage notebooks
 src/         Pipeline: cleaning, chunking, vector store, retrieval, generation, config, Gemini client
 eval/        Retrieval and full-pipeline evaluation scripts and Q&A sets
 tests/       Pytest suite for the pipeline and components (Gemini is mocked)
-app.py       Zayi Research Desk web app (FastAPI backend that streams each pipeline step)
-ui/          The web app page: index.html, styles.css, js/ (no build step), vendor/ (KaTeX, PDF.js, fonts)
+app.py       Zayi 1A Research Desk web app (FastAPI backend that streams each pipeline step)
+ui/          The web app page: index.html, styles.css, js/ (no build step), img/, vendor/ (KaTeX, PDF.js, fonts)
 ```
  
 ---

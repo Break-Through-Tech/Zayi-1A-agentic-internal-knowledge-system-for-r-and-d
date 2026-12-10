@@ -61,7 +61,8 @@ export const cleanPassage = (text) => String(text).replace(/(\w)-\s*\n\s*(?=[a-z
 
 export const FAMILY = { 'RAG methods': 1, Retrieval: 2, Agents: 3, 'Long context': 4, Evaluation: 5, Efficiency: 6 };
 export const famVar = (family) => `var(--fam-${FAMILY[family] || 0})`;
-export const clothVar = (family) => `var(--cloth-${FAMILY[family] || 0})`;
+/** The badge colour behind a passage number: a step that keeps dark digits readable in both themes. */
+export const badgeVar = (family) => `var(--famb-${FAMILY[family] || 0})`;
 
 export function pageLabel(s, long = false) {
   if (!s.page) return '';

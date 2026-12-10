@@ -1,4 +1,4 @@
-"""Zayi Research Desk: ask the team's ten papers questions in your browser.
+"""Zayi 1A Research Desk: ask the team's ten papers questions in your browser.
 
 A local web app on top of the team's pipeline. It runs each step itself and streams it
 to the page, so you can watch the pipeline work:
@@ -83,7 +83,7 @@ RERANKER = "bge-reranker-base"
 MIN_MATCH = float(os.getenv("ZAYI_MIN_MATCH", "0.02"))
 STRONG_MATCH = 0.5
 DAILY_LIMIT = int(os.getenv("ZAYI_DAILY_LIMIT", "20"))  # Gemini free tier, requests per model per day
-USER_AGENT = "ZayiResearchDesk/1.0 (Break Through Tech AI Studio student project)"
+USER_AGENT = "Zayi1AResearchDesk/1.0 (Break Through Tech AI Studio student project)"
 
 # arXiv id -> (short name, family). The family sets the paper's colour in the page.
 PAPER_INFO = {
@@ -1008,7 +1008,7 @@ def create_app(pipeline, papers, cache=None, lock=None, usage=None, store=None, 
 
     from app_prompts import SECTIONS
 
-    app = FastAPI(title="Zayi Research Desk", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Zayi 1A Research Desk", docs_url=None, redoc_url=None, openapi_url=None)
     lock = lock or threading.Lock()
     store = store or PaperStore(papers)
     related = related_questions()
@@ -1153,7 +1153,7 @@ def main():
             pipeline.warm_up()
 
     threading.Thread(target=warm_up, daemon=True).start()
-    print(f"Zayi Research Desk: open http://{args.host}:{args.port} in your browser (Ctrl+C to stop)")
+    print(f"Zayi 1A Research Desk: open http://{args.host}:{args.port} in your browser (Ctrl+C to stop)")
     if args.fake:
         print("Test mode: answers are placeholders quoted from the passages; no Gemini quota is used.")
     uvicorn.run(create_app(pipeline, papers, cache, lock, usage), host=args.host, port=args.port,
