@@ -22,6 +22,8 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 - On our 30-question retrieval evaluation, the correct paper appears in the top 5 results for **100%** of questions, and the exact supporting passage for **60%** (ranked first for 20%, up from 10% after switching to semantic chunking).
 - Found and fixed a font-encoding issue that had scrambled part of the ReAct paper's appendix text, which raised exact-passage retrieval from 53% to 57%.
 - Gemini calls are wrapped in exponential backoff (tenacity) that retries only temporary errors (rate limits and server errors), and the test suite runs with a mocked Gemini so it uses no API quota.
+- On the 40 ground-truth questions, the final pipeline (semantic chunks, reranker, revised prompt) cites the right paper in **95%** of answers (up from 85%), wrongly says the sources don't cover the question only **3%** of the time (down from 15%), and **never cites a passage it didn't retrieve** (`eval/answer_eval_report.md`).
+- The **Zayi 1A Research Desk** web app (`app.py`) puts the pipeline in the browser: every citation opens the exact PDF page with the supporting sentence highlighted, every sentence is checked against its source, triage memos need a person's approval, and a Test results page compares pipeline versions question by question.
 
 ---
  
@@ -173,7 +175,7 @@ question
 - **Retrieval set:** 30 questions across the 10 papers, each with evidence phrases from the paper (`eval/qa_pairs.json`). A retrieved chunk counts as correct if it comes from the expected paper and contains one of the evidence phrases.
 - **Ground-truth set:** 40 questions from our Challenge Advisor, 4 per paper, each with a reference answer, expected section and key keywords (`data/ground_truth_qa.json`).
 - **Metrics:** hit@1, hit@3 and hit@5 for the exact passage, MRR, paper hit@5 (any chunk from the right paper), and for generated answers: whether the right paper is cited and keyword coverage against the reference answer.
-- **Answer-quality checks (in review, PR #24):** `eval/answer_checks.py` scores each generated answer for citation support (do the cited chunks contain the key terms), grounding (are the answer's sentences and numbers found in the retrieved sources, a word-overlap approximation that makes no Gemini calls), and abstention, using 10 extra questions whose answers are not in the papers (`eval/unanswerable_qa.json`). Saved runs can be re-scored without calling Gemini again (`python eval/run_qa.py --rescore`).
+- **Answer-quality checks (PR #24):** `eval/answer_checks.py` scores each generated answer for citation support (do the cited chunks contain the key terms), grounding (are the answer's sentences and numbers found in the retrieved sources, a word-overlap approximation that makes no Gemini calls), and abstention, using 10 extra questions whose answers are not in the papers (`eval/unanswerable_qa.json`). Saved runs can be re-scored without calling Gemini again (`python eval/run_qa.py --rescore`).
 
 ---
  
@@ -196,7 +198,16 @@ question
 - **Retrieval finds the right paper almost every time (97%), but not always the right passage (57%).** The exact passage is ranked first only 10% of the time, so the most useful improvement for November is retrieving and ranking the precise passage, which is also the target our Challenge Advisor set.
 - **Cleaning matters.** Fixing the scrambled ReAct appendix text alone raised exact-passage retrieval by 4 points.
 - **Bibliography chunks were not hurting retrieval** on this set. None appeared in the top 5 for any question, with or without filtering.
-- **Answer-level results on the 40-question ground-truth set are in progress** (`eval/run_qa.py`).
+
+**Answers on the 40-question ground-truth set** (`eval/run_qa.py`, gemini-3.6-flash, k = 5; full write-up in `eval/answer_eval_report.md`):
+
+| Configuration | Right paper in top 5 | Cites right paper | Has a citation | Said "not covered" (lower is better) | Key terms |
+|---------------|---------------------:|------------------:|---------------:|-------------------------------------:|----------:|
+| Baseline: recursive chunks, no reranker, first prompt | 0.97 | 0.85 | 0.88 | 0.15 | 0.58 |
+| **Final: semantic chunks + bge-reranker-base + revised prompt** | **0.97** | **0.95** | **0.97** | **0.03** | **0.73** |
+
+- **The answers improved more than retrieval did.** The right paper was already among the 5 passages for 39 of 40 questions; the final pipeline cites it in 38 answers (up from 34) and refuses an answerable question once (down from 6).
+- **Grounded answers:** in the final run, 92% of each answer's sentences are backed by the passage they cite on average, 2 answers are flagged for a person to check, and no answer cites a passage that wasn't retrieved.
 
 ---
  
@@ -205,10 +216,10 @@ question
 **Current limitations**
 - Exact-passage retrieval is 57% in the top 5, and the best passage is rarely ranked first.
 - The evidence-phrase check is strict: a chunk that paraphrases the evidence counts as a miss, so these scores are a lower bound.
-- Answer quality (citation accuracy, hallucinations, saying "I don't know") is not yet measured at scale, and the answer-quality thresholds still need tuning on real Gemini answers.
+- ~~Answer quality is not yet measured at scale~~ Measured on the 40 ground-truth questions (`eval/answer_eval_report.md`). The grounding checks compare words, not meaning, so their thresholds would still benefit from tuning against human judgments.
 
 **November plan**
-- Run the 40 ground-truth questions and the 10 unanswerable questions through the full pipeline with the answer-quality checks.
+- ~~Run the 40 ground-truth questions through the full pipeline with the answer-quality checks~~ Done (`eval/answer_eval_report.md`). The 10 unanswerable questions (`--with-unanswerable`) are still to run.
 - ~~Switch from recursive to semantic chunking~~ Done: semantic chunking with tuned breakpoint threshold, buffer size and min/max chunk size (`eval/semantic_chunking_report.md`). A cross-encoder reranker (`BAAI/bge-reranker-base`) now reorders the top 20 chunks by default.
 - Tune the prompt and the number of retrieved chunks (k) to improve citation accuracy.
 - Run every configuration through the same evaluation and document the best one.
