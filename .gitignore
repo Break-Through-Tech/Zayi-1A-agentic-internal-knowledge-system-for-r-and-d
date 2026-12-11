@@ -14,3 +14,6 @@ eval/results/
 
 # Baseline recursive chunks (regenerate with: python src/chunking.py)
 data/chunks_recursive.json
+
+# Saved web app answers (python app.py)
+.cache/

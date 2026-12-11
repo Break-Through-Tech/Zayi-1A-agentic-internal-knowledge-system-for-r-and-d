@@ -19,15 +19,23 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
  
 - Built a baseline RAG pipeline over 10 foundational ML papers (218 pages, about 122,000 words): text cleaning, semantic chunking into 1,106 passages, local embeddings with `BAAI/bge-small-en-v1.5`, a ChromaDB vector store, and answer generation with the Gemini API through LangChain.
 - Every answer cites its sources by paper ID and page range, and the prompt instructs the model to say when the sources don't contain the answer instead of guessing.
-- On our 30-question retrieval evaluation, the correct paper appears in the top 5 results for **100%** of questions, and the exact supporting passage for **60%** (ranked first for 20%, up from 10% after switching to semantic chunking).
+- On our 30-question retrieval evaluation, the current pipeline (semantic chunks + reranker) finds the right paper in the top 5 for **97%** of questions and the exact supporting passage for **63%**, ranking it first for **33%** (up from 10% with the original recursive chunks).
 - Found and fixed a font-encoding issue that had scrambled part of the ReAct paper's appendix text, which raised exact-passage retrieval from 53% to 57%.
 - Gemini calls are wrapped in exponential backoff (tenacity) that retries only temporary errors (rate limits and server errors), and the test suite runs with a mocked Gemini so it uses no API quota.
+- On the 40 ground-truth questions, the final pipeline (semantic chunks, reranker, revised prompt) cites the right paper in **95%** of answers (up from 85%), wrongly says the sources don't cover the question only **3%** of the time (down from 15%), and **never cites a passage it didn't retrieve** (`eval/answer_eval_report.md`).
+- The whole **Draft Triage Memo** workflow runs end to end in Google Colab (`notebooks/draft_triage_memo.ipynb`): search, reranking, a cited five-part memo, the citation checks and a human approval step.
+- The **Zayi 1A Research Desk** web app (`app.py`) puts the pipeline in the browser: every citation opens the exact PDF page with the supporting sentence highlighted, every sentence is checked against its source, triage memos need a person's approval, and a Test results page compares pipeline versions question by question.
 
 ---
  
 ## 👩🏽‍💻 **Setup and Installation**
  
 **Requirements:** Python 3.11 or newer, and a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Each team member uses their own key.
+
+**Quickest way to try it: Google Colab.** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Break-Through-Tech/Zayi-1A-agentic-internal-knowledge-system-for-r-and-d/blob/main/notebooks/draft_triage_memo.ipynb)
+`notebooks/draft_triage_memo.ipynb` runs the whole Draft Triage Memo workflow in the browser with nothing to install locally: it searches the papers, reranks the passages, drafts a cited five-part memo, runs the citation checks and asks a person to approve the memo. Add your key in Colab under **Secrets** (the key icon on the left) as `GOOGLE_API_KEY`, turn on **Notebook access**, then choose **Runtime → Run all**. The first run takes about 5 to 10 minutes (installing packages, downloading the models and building the index) and uses 2 Gemini requests.
+
+To run everything locally instead:
  
 1. **Clone the repository**
 ```bash
@@ -66,6 +74,25 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 ```bash
    python src/rag_chain.py "What does LoRA stand for?" -k 5
 ```
+
+   Or open the **Zayi 1A Research Desk** in your browser (`app.py`, then go to http://127.0.0.1:7860):
+```bash
+   python app.py               # answers from Gemini; each answer is saved, so asking again is instant and free
+   python app.py --fake        # test mode: real search and reranking, placeholder answers, no Gemini quota
+   python app.py --get-papers  # download the ten PDFs from arXiv now, so opening a page never waits (no quota)
+   python app.py --warm        # answer the example questions once and save them before a demo (uses quota)
+```
+   - **Answer**, **Memo** (a five-part triage memo: bottom line, how it works, evidence, limitations, next step) or **Passages only** (search and rerank, no Gemini request). Answers stream in as Gemini writes them, with math rendered.
+   - **Every citation leads to its source.** Hover a citation and a line connects it to the sentence it rests on, highlighted in the passage beside the answer. Click it and the paper opens inside the app at that page, with the sentence highlighted on the real PDF.
+   - **Every sentence is checked** with `eval/answer_checks.py`: sentences that cite nothing, don't match their passage, or contain numbers found in no passage get a red underline and a note. **Fix the flagged sentences** sends them back to Gemini with the reasons (one request), and **Show changes** marks what the fix changed.
+   - **Off-topic questions cost nothing.** If even the best reranked passage barely matches the question, the app says the papers don't cover it instead of asking Gemini. You can still ask anyway. (The cut-off is `ZAYI_MIN_MATCH`, default 0.02.)
+   - **Memos need a person.** Edit the memo yourself (it is checked again), send it back with notes, see what changed between drafts, then approve it. The approved Markdown file records who approved it, when, the checks and the notes; it can also be printed or saved as a PDF.
+   - The pipeline trace shows each step and its time, each passage shows how far the reranker moved it and how well it matches, and the bookshelf on the first page lets you search only some papers.
+   - **Test results** shows every run saved in `eval/results/` side by side: a before-and-after chart of the main measures, then each question, with both answers, their citations and their checks.
+   - If Gemini is overloaded or out of quota, the passages still appear with a clear message. The page counts the requests it made today against the free tier's 20. If streaming ever fails with your library version, start the app with `ZAYI_STREAM=0`.
+   - The page needs no build step and no internet apart from Gemini and the first download of each PDF: KaTeX, PDF.js and the fonts are in `ui/vendor/`.
+   - The dark theme (the default) is a night sky drawn in code, with the library shown as stars in a telescope view over the Webb telescope's Pillars of Creation (image: NASA, ESA, CSA, STScI; see `ui/img/README.md`). The moon button switches to the light theme.
+   - Interface designed by Ivan Ng ([github.com/cybercommits](https://github.com/cybercommits)), on the research pipeline built by the whole Zayi 1A team.
  
 7. **Run the tests and evaluations**
 ```bash
@@ -148,13 +175,13 @@ question
 - **Generation:** Gemini through `langchain-google-genai`, temperature 0. The prompt requires a bracketed citation after every claim and the reply "The provided sources do not contain this information." when the answer isn't in the sources. Citations to source numbers that weren't retrieved are discarded.
 - **Error handling:** tenacity retries rate limits (429), server errors (500, 502, 503, 504), timeouts and dropped connections with randomized exponential backoff (up to 6 attempts), and fails immediately on errors that can't succeed on retry, such as a bad key. The API key is read from `.env` or Colab Secrets and never printed.
 - **Reranking:** Chroma returns the 20 closest chunks, then a local cross-encoder (`BAAI/bge-reranker-base`, `src/reranker.py`) reads each one together with the question and keeps the best 5 (about 5 s per question on a laptop CPU; `rerank=False` skips it).
-- **Shared interface:** `answer(question, k=5)` returns the answer, its citations, and every retrieved source, so the evaluation scripts and the Colab notebook all use the same code path.
+- **Shared interface:** `answer(question, k=5)` returns the answer, its citations, and every retrieved source, so the evaluation scripts and the Colab notebook (`notebooks/draft_triage_memo.ipynb`) all use the same code path.
 
 **Evaluation setup**
 - **Retrieval set:** 30 questions across the 10 papers, each with evidence phrases from the paper (`eval/qa_pairs.json`). A retrieved chunk counts as correct if it comes from the expected paper and contains one of the evidence phrases.
 - **Ground-truth set:** 40 questions from our Challenge Advisor, 4 per paper, each with a reference answer, expected section and key keywords (`data/ground_truth_qa.json`).
 - **Metrics:** hit@1, hit@3 and hit@5 for the exact passage, MRR, paper hit@5 (any chunk from the right paper), and for generated answers: whether the right paper is cited and keyword coverage against the reference answer.
-- **Answer-quality checks (in review, PR #24):** `eval/answer_checks.py` scores each generated answer for citation support (do the cited chunks contain the key terms), grounding (are the answer's sentences and numbers found in the retrieved sources, a word-overlap approximation that makes no Gemini calls), and abstention, using 10 extra questions whose answers are not in the papers (`eval/unanswerable_qa.json`). Saved runs can be re-scored without calling Gemini again (`python eval/run_qa.py --rescore`).
+- **Answer-quality checks (PR #24):** `eval/answer_checks.py` scores each generated answer for citation support (do the cited chunks contain the key terms), grounding (are the answer's sentences and numbers found in the retrieved sources, a word-overlap approximation that makes no Gemini calls), and abstention, using 10 extra questions whose answers are not in the papers (`eval/unanswerable_qa.json`). Saved runs can be re-scored without calling Gemini again (`python eval/run_qa.py --rescore`).
 
 ---
  
@@ -168,7 +195,7 @@ question
 | Recursive chunks (1,000 / 125) | 918 | 0.10 | 0.33 | 0.57 | 0.26 | 0.97 |
 | Bibliography chunks removed | 736 | 0.10 | 0.33 | 0.57 | 0.26 | 0.97 |
 | Semantic chunks, no reranker | 1,106 | 0.20 | 0.43 | 0.60 | 0.34 | 1.00 |
-| **Semantic chunks + reranker bge-reranker-base (current pipeline)** | **1,106** | **0.33** | - | **0.63** | **0.44** | - |
+| **Semantic chunks + reranker bge-reranker-base (current pipeline)** | **1,106** | **0.33** | **0.53** | **0.63** | **0.44** | **0.97** |
 | Recursive chunks + reranker ms-marco-MiniLM (for comparison) | 918 | 0.27 | 0.63 | 0.73 | 0.46 | - |
  
 **Key findings**
@@ -177,7 +204,16 @@ question
 - **Retrieval finds the right paper almost every time (97%), but not always the right passage (57%).** The exact passage is ranked first only 10% of the time, so the most useful improvement for November is retrieving and ranking the precise passage, which is also the target our Challenge Advisor set.
 - **Cleaning matters.** Fixing the scrambled ReAct appendix text alone raised exact-passage retrieval by 4 points.
 - **Bibliography chunks were not hurting retrieval** on this set. None appeared in the top 5 for any question, with or without filtering.
-- **Answer-level results on the 40-question ground-truth set are in progress** (`eval/run_qa.py`).
+
+**Answers on the 40-question ground-truth set** (`eval/run_qa.py`, gemini-3.6-flash, k = 5; full write-up in `eval/answer_eval_report.md`):
+
+| Configuration | Right paper in top 5 | Cites right paper | Has a citation | Said "not covered" (lower is better) | Key terms |
+|---------------|---------------------:|------------------:|---------------:|-------------------------------------:|----------:|
+| Baseline: recursive chunks, no reranker, first prompt | 0.97 | 0.85 | 0.88 | 0.15 | 0.58 |
+| **Final: semantic chunks + bge-reranker-base + revised prompt** | **0.97** | **0.95** | **0.97** | **0.03** | **0.73** |
+
+- **The answers improved more than retrieval did.** The right paper was already among the 5 passages for 39 of 40 questions; the final pipeline cites it in 38 answers (up from 34) and refuses an answerable question once (down from 6).
+- **Grounded answers:** in the final run, 92% of each answer's sentences are backed by the passage they cite on average, 2 answers are flagged for a person to check, and no answer cites a passage that wasn't retrieved.
 
 ---
  
@@ -186,17 +222,17 @@ question
 **Current limitations**
 - Exact-passage retrieval is 57% in the top 5, and the best passage is rarely ranked first.
 - The evidence-phrase check is strict: a chunk that paraphrases the evidence counts as a miss, so these scores are a lower bound.
-- Answer quality (citation accuracy, hallucinations, saying "I don't know") is not yet measured at scale, and the answer-quality thresholds still need tuning on real Gemini answers.
+- ~~Answer quality is not yet measured at scale~~ Measured on the 40 ground-truth questions (`eval/answer_eval_report.md`). The grounding checks compare words, not meaning, so their thresholds would still benefit from tuning against human judgments.
 
 **November plan**
-- Run the 40 ground-truth questions and the 10 unanswerable questions through the full pipeline with the answer-quality checks.
+- ~~Run the 40 ground-truth questions through the full pipeline with the answer-quality checks~~ Done (`eval/answer_eval_report.md`). The 10 unanswerable questions (`--with-unanswerable`) are still to run.
 - ~~Switch from recursive to semantic chunking~~ Done: semantic chunking with tuned breakpoint threshold, buffer size and min/max chunk size (`eval/semantic_chunking_report.md`). A cross-encoder reranker (`BAAI/bge-reranker-base`) now reorders the top 20 chunks by default.
 - Tune the prompt and the number of retrieved chunks (k) to improve citation accuracy.
 - Run every configuration through the same evaluation and document the best one.
 
 **With more time**
 - Agentic self-correction with LangGraph: an evaluator step that rewrites the query and retrieves again when the context looks irrelevant.
-- A lightweight Gradio interface for the human-in-the-loop memo approval step.
+- ~~A lightweight interface for the human-in-the-loop memo approval step~~ Done: `app.py` (see Setup step 6).
 - A larger paper corpus and ground-truth Q&A set.
 
 ---
@@ -205,10 +241,12 @@ question
 
 ```
 data/        Curated papers, cleaned text, chunks, and the ground-truth Q&A set
-notebooks/   Data exploration, chunking, and embedding/storage notebooks
+notebooks/   Data exploration, chunking and embedding notebooks, plus draft_triage_memo.ipynb (the full workflow in Colab)
 src/         Pipeline: cleaning, chunking, vector store, retrieval, generation, config, Gemini client
 eval/        Retrieval and full-pipeline evaluation scripts and Q&A sets
 tests/       Pytest suite for the pipeline and components (Gemini is mocked)
+app.py       Zayi 1A Research Desk web app (FastAPI backend that streams each pipeline step)
+ui/          The web app page: index.html, styles.css, js/ (no build step), img/, vendor/ (KaTeX, PDF.js, fonts)
 ```
  
 ---
