@@ -19,7 +19,7 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
  
 - Built a baseline RAG pipeline over 10 foundational ML papers (218 pages, about 122,000 words): text cleaning, semantic chunking into 1,106 passages, local embeddings with `BAAI/bge-small-en-v1.5`, a ChromaDB vector store, and answer generation with the Gemini API through LangChain.
 - Every answer cites its sources by paper ID and page range, and the prompt instructs the model to say when the sources don't contain the answer instead of guessing.
-- On our 30-question retrieval evaluation, the correct paper appears in the top 5 results for **100%** of questions, and the exact supporting passage for **60%** (ranked first for 20%, up from 10% after switching to semantic chunking).
+- On our 30-question retrieval evaluation, the current pipeline (semantic chunks + reranker) finds the right paper in the top 5 for **97%** of questions and the exact supporting passage for **63%**, ranking it first for **33%** (up from 10% with the original recursive chunks).
 - Found and fixed a font-encoding issue that had scrambled part of the ReAct paper's appendix text, which raised exact-passage retrieval from 53% to 57%.
 - Gemini calls are wrapped in exponential backoff (tenacity) that retries only temporary errors (rate limits and server errors), and the test suite runs with a mocked Gemini so it uses no API quota.
 - On the 40 ground-truth questions, the final pipeline (semantic chunks, reranker, revised prompt) cites the right paper in **95%** of answers (up from 85%), wrongly says the sources don't cover the question only **3%** of the time (down from 15%), and **never cites a passage it didn't retrieve** (`eval/answer_eval_report.md`).
@@ -195,7 +195,7 @@ question
 | Recursive chunks (1,000 / 125) | 918 | 0.10 | 0.33 | 0.57 | 0.26 | 0.97 |
 | Bibliography chunks removed | 736 | 0.10 | 0.33 | 0.57 | 0.26 | 0.97 |
 | Semantic chunks, no reranker | 1,106 | 0.20 | 0.43 | 0.60 | 0.34 | 1.00 |
-| **Semantic chunks + reranker bge-reranker-base (current pipeline)** | **1,106** | **0.33** | - | **0.63** | **0.44** | - |
+| **Semantic chunks + reranker bge-reranker-base (current pipeline)** | **1,106** | **0.33** | **0.53** | **0.63** | **0.44** | **0.97** |
 | Recursive chunks + reranker ms-marco-MiniLM (for comparison) | 918 | 0.27 | 0.63 | 0.73 | 0.46 | - |
  
 **Key findings**
