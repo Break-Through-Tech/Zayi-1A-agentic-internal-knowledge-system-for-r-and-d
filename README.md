@@ -23,6 +23,7 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 - Found and fixed a font-encoding issue that had scrambled part of the ReAct paper's appendix text, which raised exact-passage retrieval from 53% to 57%.
 - Gemini calls are wrapped in exponential backoff (tenacity) that retries only temporary errors (rate limits and server errors), and the test suite runs with a mocked Gemini so it uses no API quota.
 - On the 40 ground-truth questions, the final pipeline (semantic chunks, reranker, revised prompt) cites the right paper in **95%** of answers (up from 85%), wrongly says the sources don't cover the question only **3%** of the time (down from 15%), and **never cites a passage it didn't retrieve** (`eval/answer_eval_report.md`).
+- The whole **Draft Triage Memo** workflow runs end to end in Google Colab (`notebooks/draft_triage_memo.ipynb`): search, reranking, a cited five-part memo, the citation checks and a human approval step.
 - The **Zayi 1A Research Desk** web app (`app.py`) puts the pipeline in the browser: every citation opens the exact PDF page with the supporting sentence highlighted, every sentence is checked against its source, triage memos need a person's approval, and a Test results page compares pipeline versions question by question.
 
 ---
@@ -30,6 +31,11 @@ A retrieval-augmented generation (RAG) system that answers technical questions a
 ## 👩🏽‍💻 **Setup and Installation**
  
 **Requirements:** Python 3.11 or newer, and a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Each team member uses their own key.
+
+**Quickest way to try it: Google Colab.** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Break-Through-Tech/Zayi-1A-agentic-internal-knowledge-system-for-r-and-d/blob/main/notebooks/draft_triage_memo.ipynb)
+`notebooks/draft_triage_memo.ipynb` runs the whole Draft Triage Memo workflow in the browser with nothing to install locally: it searches the papers, reranks the passages, drafts a cited five-part memo, runs the citation checks and asks a person to approve the memo. Add your key in Colab under **Secrets** (the key icon on the left) as `GOOGLE_API_KEY`, turn on **Notebook access**, then choose **Runtime → Run all**. The first run takes about 5 to 10 minutes (installing packages, downloading the models and building the index) and uses 2 Gemini requests.
+
+To run everything locally instead:
  
 1. **Clone the repository**
 ```bash
@@ -169,7 +175,7 @@ question
 - **Generation:** Gemini through `langchain-google-genai`, temperature 0. The prompt requires a bracketed citation after every claim and the reply "The provided sources do not contain this information." when the answer isn't in the sources. Citations to source numbers that weren't retrieved are discarded.
 - **Error handling:** tenacity retries rate limits (429), server errors (500, 502, 503, 504), timeouts and dropped connections with randomized exponential backoff (up to 6 attempts), and fails immediately on errors that can't succeed on retry, such as a bad key. The API key is read from `.env` or Colab Secrets and never printed.
 - **Reranking:** Chroma returns the 20 closest chunks, then a local cross-encoder (`BAAI/bge-reranker-base`, `src/reranker.py`) reads each one together with the question and keeps the best 5 (about 5 s per question on a laptop CPU; `rerank=False` skips it).
-- **Shared interface:** `answer(question, k=5)` returns the answer, its citations, and every retrieved source, so the evaluation scripts and the Colab notebook all use the same code path.
+- **Shared interface:** `answer(question, k=5)` returns the answer, its citations, and every retrieved source, so the evaluation scripts and the Colab notebook (`notebooks/draft_triage_memo.ipynb`) all use the same code path.
 
 **Evaluation setup**
 - **Retrieval set:** 30 questions across the 10 papers, each with evidence phrases from the paper (`eval/qa_pairs.json`). A retrieved chunk counts as correct if it comes from the expected paper and contains one of the evidence phrases.
@@ -235,7 +241,7 @@ question
 
 ```
 data/        Curated papers, cleaned text, chunks, and the ground-truth Q&A set
-notebooks/   Data exploration, chunking, and embedding/storage notebooks
+notebooks/   Data exploration, chunking and embedding notebooks, plus draft_triage_memo.ipynb (the full workflow in Colab)
 src/         Pipeline: cleaning, chunking, vector store, retrieval, generation, config, Gemini client
 eval/        Retrieval and full-pipeline evaluation scripts and Q&A sets
 tests/       Pytest suite for the pipeline and components (Gemini is mocked)
