@@ -6,6 +6,10 @@ Zayi's engineers spend significant time reading dense research PDFs to pull out 
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Break-Through-Tech/Zayi-1A-agentic-internal-knowledge-system-for-r-and-d/blob/main/notebooks/draft_triage_memo.ipynb) Run the whole Draft Triage Memo workflow in your browser, with nothing to install.
 
+**[Watch the demo video](https://www.youtube.com/watch?v=EHtE6LWp65w)** · **[Final presentation slides (PDF)](docs/Zayi_1A_final_presentation.pdf)**
+
+[![Zayi 1A Research Desk demo video](https://img.youtube.com/vi/EHtE6LWp65w/hqdefault.jpg)](https://www.youtube.com/watch?v=EHtE6LWp65w)
+
 ## Contents
 
 - [Team](#team)
@@ -432,7 +436,7 @@ The retrieval scripts need the Chroma store (`python src/vector_store.py build`)
 ├── notebooks/                      EDA, chunking, embedding, and the Colab Draft Triage Memo
 ├── tests/                          149 pytest tests (Gemini is mocked)
 ├── ui/                             the web app page: HTML, CSS, JavaScript, images, vendored libraries
-├── docs/                           make_figures.py and the README figures
+├── docs/                           final presentation slides, make_figures.py and the README figures
 ├── Challenge-Project-Overview.md   the project brief from Zayi
 ├── Getting-Started-for-Fellows.md  Break Through Tech's setup guide
 ├── requirements.txt
