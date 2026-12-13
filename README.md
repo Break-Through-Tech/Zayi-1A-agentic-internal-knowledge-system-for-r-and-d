@@ -155,6 +155,14 @@ Per-paper page, word and character counts are in `data/paper_profile_summary.csv
 - Each paper's References section produces chunks dense with other papers' titles. We tested removing them (918 chunks down to 736) and found no change in retrieval scores, so we kept them for now.
 - Page numbers are tracked through cleaning and chunking so every chunk can be cited by page.
 
+### EDA visualizations
+
+![Corpus size per paper](data/eda_corpus_size.png)
+*The 10 papers span 218 pages and ~122k words. Length varies widely: RAGAS is the shortest (~5k words, 8 pages), while ReAct and FlashAttention are the longest (~17k words, 33–34 pages).*
+
+![Semantic chunk length distribution](data/eda_chunk_lengths.png)
+*Semantic chunking produced 1,106 chunks averaging ~717 characters. Most fall in the 500–1,500 char target band; the smaller tail below 500 is short trailing sections (titles, headers, end-of-paper text).*
+
 ---
  
 ## 🧠 **Model Development**
